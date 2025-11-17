@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neural Network Rings - Scatter</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #111836;
+        --text: #e8eefc;
+        --muted: #99a3c7;
+        --accent: #7c3aed;
+        --blue: #3b82f6;
+        --red: #ef4444;
+        --grid: #1b2447;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        height: 100%;
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+        background: radial-gradient(1200px 600px at 60% -100px, #1a2147 0%, var(--bg) 60%);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 18px 18px 40px;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        grid-gap: 18px;
+      }
+      header {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 12px;
+        backdrop-filter: blur(6px);
+      }
+      header h1 {
+        font-size: 16px;
+        letter-spacing: 0.3px;
+        margin: 0;
+      }
+      header .hint { color: var(--muted); font-size: 12px; }
+
+      .panel {
+        background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0));
+        border: 1px solid rgba(255,255,255,0.09);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .controls h2 {
+        margin: 0 0 12px 0;
+        font-size: 14px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .controls h3 {
+        margin: 16px 0 10px 0;
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .control { margin: 12px 0 18px; }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+      }
+      .label { font-size: 13px; color: var(--text); }
+      .value { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+      .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+      button.btn {
+        background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02));
+        border: 1px solid rgba(255,255,255,0.18);
+        color: var(--text);
+        padding: 8px 10px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      button.btn.primary { border-color: #7c3aed; box-shadow: inset 0 0 0 1px rgba(124,58,237,0.6); }
+      button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .arch {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .arch input[type="text"] {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.18);
+        background: #0e1430;
+        color: var(--text);
+        font-size: 12px;
+      }
+      .status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+      .right { grid-column: 2 / 3; }
+      .network-wrap h2 { margin: 0 0 10px 0; font-size: 14px; color: var(--muted); font-weight: 600; }
+      #nnviz {
+        width: 100%;
+        height: auto;
+        max-width: 720px;
+        aspect-ratio: 2 / 1;
+        display: block;
+        background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 12px;
+      }
+      input[type="range"] {
+        width: 100%;
+        -webkit-appearance: none;
+        appearance: none;
+        height: 6px;
+        border-radius: 999px;
+        background: #0e1430;
+        outline: none;
+        border: 1px solid rgba(255,255,255,0.08);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px; height: 16px;
+        background: linear-gradient(180deg, #b292ff, var(--accent));
+        border-radius: 50%;
+        border: 1px solid rgba(255,255,255,0.6);
+        box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+      }
+      .legend {
+        display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted);
+        margin-top: 6px;
+      }
+      .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+      .dot.blue { background: var(--blue); }
+      .dot.red { background: var(--red); }
+
+      .canvas-wrap {
+        position: relative;
+        display: grid;
+        place-items: center;
+        padding: 10px;
+      }
+      canvas {
+        width: 100%;
+        height: auto;
+        max-width: 720px;
+        aspect-ratio: 1 / 1;
+        display: block;
+        background: radial-gradient(800px 400px at 60% -200px, rgba(255,255,255,0.05), rgba(255,255,255,0) 60%),
+                    linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0));
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+      }
+      .footer {
+        grid-column: 1 / -1;
+        display: flex; justify-content: flex-end; color: var(--muted); font-size: 12px;
+      }
+      .kbd { padding: 1px 6px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Neural Network Dataset: Concentric Rings</h1>
+        <div class="hint">Inner ring: blue • Outer ring: red</div>
+      </header>
+
+      <section class="panel controls">
+        <h2>Parameters</h2>
+        <div class="control">
+          <div class="row">
+            <div class="label">Noise (radial jitter)</div>
+            <div class="value"><span id="noiseVal">12</span> px</div>
+          </div>
+          <input id="noise" type="range" min="0" max="60" value="12" step="1" />
+        </div>
+        <div class="control">
+          <div class="row">
+            <div class="label">Randomness (angular jitter)</div>
+            <div class="value"><span id="randVal">35</span>%</div>
+          </div>
+          <input id="randomness" type="range" min="0" max="100" value="35" step="1" />
+        </div>
+        <div class="control">
+          <div class="row">
+            <div class="label">Points per ring</div>
+            <div class="value"><span id="countVal">400</span></div>
+          </div>
+          <input id="count" type="range" min="100" max="1200" value="400" step="50" />
+        </div>
+        <div class="legend">
+          <span class="dot blue"></span> Inner (class 0)
+          <span class="dot red"></span> Outer (class 1)
+        </div>
+
+        <h3>Training</h3>
+        <div class="btn-row">
+          <button id="startBtn" class="btn primary">Start</button>
+          <button id="stopBtn" class="btn" disabled>Stop</button>
+          <button id="resetBtn" class="btn">Reset</button>
+        </div>
+        <div class="arch">
+          <input id="archInput" type="text" value="8,8" aria-label="Hidden layer sizes (comma-separated)" />
+          <button id="applyArchBtn" class="btn">Apply</button>
+        </div>
+        <div id="status" class="status">Idle</div>
+      </section>
+
+      <section class="panel canvas-wrap">
+        <canvas id="plot" width="900" height="900" aria-label="Scatter plot of concentric rings"></canvas>
+      </section>
+
+      <section class="panel network-wrap right">
+        <h2>Network</h2>
+        <canvas id="nnviz" width="900" height="450" aria-label="Neural network architecture visualization"></canvas>
+      </section>
+
+      <div class="footer">Tip: drag sliders or press <span class="kbd">R</span> to re-seed</div>
+    </div>
+
+    <script>
+      // Utility: seeded RNG so the dataset is stable until re-seeded
+      function mulberry32(a) {
+        return function() {
+          let t = a += 0x6D2B79F5;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+      }
+      function gaussian(rng) {
+        // Box–Muller transform (mean 0, std 1)
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      const canvas = document.getElementById('plot');
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      // Ensure crisp rendering on HiDPI
+      function setupCanvasSize() {
+        const cssSize = canvas.getBoundingClientRect();
+        const size = Math.min(cssSize.width, cssSize.height);
+        const px = Math.floor(size * dpr);
+        canvas.width = px;
+        canvas.height = px;
+        return px;
+      }
+
+      let seed = Math.floor(Math.random() * 1e9);
+      function reseed() { seed = Math.floor(Math.random() * 1e9); render(); }
+      window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'r') reseed(); });
+
+      const noiseEl = document.getElementById('noise');
+      const randEl = document.getElementById('randomness');
+      const countEl = document.getElementById('count');
+      const startBtn = document.getElementById('startBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const archInput = document.getElementById('archInput');
+      const applyArchBtn = document.getElementById('applyArchBtn');
+      const statusEl = document.getElementById('status');
+      const nnCanvas = document.getElementById('nnviz');
+      const nnCtx = nnCanvas.getContext('2d');
+      const noiseValEl = document.getElementById('noiseVal');
+      const randValEl = document.getElementById('randVal');
+      const countValEl = document.getElementById('countVal');
+
+      function readParams(pxSize) {
+        const noisePx = Number(noiseEl.value);
+        const randPct = Number(randEl.value) / 100; // 0..1
+        const count = Number(countEl.value);
+        noiseValEl.textContent = String(noisePx);
+        randValEl.textContent = String(Math.round(randPct * 100));
+        countValEl.textContent = String(count);
+        // Radii based on canvas size
+        const center = pxSize / 2;
+        const innerR = Math.round(pxSize * 0.23);
+        const outerR = Math.round(pxSize * 0.40);
+        return { noisePx, randPct, count, center, innerR, outerR };
+      }
+
+      function clear(pxSize) {
+        ctx.clearRect(0, 0, pxSize, pxSize);
+        // Subtle grid
+        const step = Math.round(pxSize / 18);
+        ctx.save();
+        ctx.strokeStyle = '#1b2447';
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.6;
+        for (let x = step; x < pxSize; x += step) {
+          ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, pxSize); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, x + 0.5); ctx.lineTo(pxSize, x + 0.5); ctx.stroke();
+        }
+        ctx.restore();
+        // Axes crosshair
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(pxSize/2, 0); ctx.lineTo(pxSize/2, pxSize); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, pxSize/2); ctx.lineTo(pxSize, pxSize/2); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPoint(x, y, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function generateRingPoints(rng, center, radius, count, noisePx, randPct) {
+        const pts = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const baseTheta = (i / count) * Math.PI * 2;
+          // Angular jitter from 0 (evenly spaced) to fully random
+          const thetaJitter = randPct * (rng() * 2 * Math.PI - Math.PI);
+          const theta = (randPct < 1e-4) ? baseTheta : (baseTheta + thetaJitter);
+          // Radial jitter (Gaussian)
+          const r = radius + gaussian(rng) * noisePx;
+          const x = center + r * Math.cos(theta);
+          const y = center + r * Math.sin(theta);
+          pts[i] = [x, y];
+        }
+        return pts;
+      }
+
+      // Inner class: bias points toward origin to form a ball rather than a tight ring
+      function generateInnerBallPoints(rng, center, baseRadius, count, noisePx, randPct) {
+        const pts = new Array(count);
+        for (let i = 0; i < count; i++) {
+          const baseTheta = (i / count) * Math.PI * 2;
+          const thetaJitter = randPct * (rng() * 2 * Math.PI - Math.PI);
+          const theta = (randPct < 1e-4) ? baseTheta : (baseTheta + thetaJitter);
+          // Sample a radius between ~55%R and 100%R, slightly center-biased
+          const scale = 0.55 + 0.45 * Math.pow(rng(), 0.8);
+          let r = baseRadius * scale + gaussian(rng) * noisePx;
+          if (r < 0) r = 0;
+          const x = center + r * Math.cos(theta);
+          const y = center + r * Math.sin(theta);
+          pts[i] = [x, y];
+        }
+        return pts;
+      }
+
+      // === Dataset and NN state ===
+      let lastInner = [];
+      let lastOuter = [];
+      let feats = [];
+      let labels = [];
+
+      // NN parameters
+      let hiddenSizes = [8, 8];
+      let net = null;
+      let isRunning = false;
+      let animId = 0;
+      let stepCount = 0;
+      let lastLoss = 0;
+      const learnRate = 0.05;
+
+      function buildDataset(center, outerR) {
+        const toFeat = (x, y) => [ (x - center) / outerR, (y - center) / outerR ];
+        feats = [];
+        labels = [];
+        for (const [x, y] of lastInner) { feats.push(toFeat(x, y)); labels.push(0); }
+        for (const [x, y] of lastOuter) { feats.push(toFeat(x, y)); labels.push(1); }
+      }
+
+      function render() {
+        const pxSize = setupCanvasSize();
+        const { noisePx, randPct, count, center, innerR, outerR } = readParams(pxSize);
+        const rng = mulberry32(seed);
+        clear(pxSize);
+
+        // Decision field background (if net exists)
+        if (net) drawDecisionField(pxSize, center, outerR);
+
+        // Draw faint ring guides
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.arc(center, center, innerR, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(center, center, outerR, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+
+        // Generate and draw points
+        const innerPts = generateInnerBallPoints(rng, center, innerR, count, noisePx, randPct);
+        const outerPts = generateRingPoints(rng, center, outerR, count, noisePx, randPct);
+        lastInner = innerPts;
+        lastOuter = outerPts;
+        buildDataset(center, outerR);
+
+        ctx.globalAlpha = 0.95;
+        for (const [x, y] of innerPts) drawPoint(x, y, 'rgba(59,130,246,0.95)'); // blue
+        for (const [x, y] of outerPts) drawPoint(x, y, 'rgba(239,68,68,0.95)');  // red
+
+        // Update network viz
+        drawNetworkViz();
+      }
+
+      // Wire up controls
+      for (const el of [noiseEl, randEl, countEl]) {
+        el.addEventListener('input', render);
+        el.addEventListener('change', render);
+      }
+
+      // Re-render on resize to keep crispness
+      let resizeTimer = 0;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(render, 120);
+      });
+
+      // Initial render
+      render();
+
+      // === Neural network implementation ===
+      function randn(std, rng) { return gaussian(rng) * std; }
+      function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+      function dsigmoid(a) { return a * (1 - a); }
+      function relu(x) { return x > 0 ? x : 0; }
+      function drelu(x) { return x > 0 ? 1 : 0; }
+
+      function initNet(sizes, seed) {
+        const rng = mulberry32(seed);
+        const layers = [];
+        for (let l = 0; l < sizes.length - 1; l++) {
+          const nIn = sizes[l];
+          const nOut = sizes[l + 1];
+          const isLast = (l === sizes.length - 2);
+          const std = isLast ? Math.sqrt(1 / nIn) : Math.sqrt(2 / nIn); // Xavier for sigmoid, He for ReLU
+          const W = new Array(nOut);
+          const b = new Array(nOut).fill(0);
+          for (let i = 0; i < nOut; i++) {
+            W[i] = new Array(nIn);
+            for (let j = 0; j < nIn; j++) W[i][j] = randn(std, rng);
+            b[i] = 0;
+          }
+          layers.push({ W, b, act: isLast ? 'sigmoid' : 'relu' });
+        }
+        return { sizes, layers };
+      }
+
+      function forward(net, x) {
+        let a = x.slice();
+        const caches = [];
+        for (const layer of net.layers) {
+          const z = new Array(layer.W.length).fill(0);
+          for (let i = 0; i < layer.W.length; i++) {
+            let s = layer.b[i];
+            const wi = layer.W[i];
+            for (let j = 0; j < wi.length; j++) s += wi[j] * a[j];
+            z[i] = s;
+          }
+          let aNext;
+          if (layer.act === 'relu') {
+            aNext = z.map(relu);
+          } else {
+            aNext = z.map(sigmoid);
+          }
+          caches.push({ z, a });
+          a = aNext;
+        }
+        return { out: a[0], caches };
+      }
+
+      function backward(net, caches, y, out) {
+        // BCE with sigmoid output: dZ_L = a - y
+        const grads = net.layers.map(layer => ({ dW: layer.W.map(row => row.map(() => 0)), db: layer.b.map(() => 0) }));
+        let delta = [out - y];
+        for (let l = net.layers.length - 1; l >= 0; l--) {
+          const layer = net.layers[l];
+          const prevA = caches[l].a; // activation from previous layer (or input)
+          // dW and db
+          for (let i = 0; i < layer.W.length; i++) {
+            grads[l].db[i] += delta[i];
+            for (let j = 0; j < layer.W[i].length; j++) {
+              grads[l].dW[i][j] += delta[i] * prevA[j];
+            }
+          }
+          // Propagate if not first layer
+          if (l > 0) {
+            const prevLayer = net.layers[l - 1];
+            const dPrev = new Array(prevLayer.W.length).fill(0);
+            for (let j = 0; j < prevLayer.W.length; j++) {
+              let s = 0;
+              for (let i = 0; i < layer.W.length; i++) s += layer.W[i][j] * delta[i];
+              const z = caches[l - 1].z[j];
+              s *= (prevLayer.act === 'relu') ? drelu(z) : dsigmoid(sigmoid(z));
+              dPrev[j] = s;
+            }
+            delta = dPrev;
+          }
+        }
+        return grads;
+      }
+
+      function applyGrads(net, grads, lr, batchSize) {
+        for (let l = 0; l < net.layers.length; l++) {
+          const layer = net.layers[l];
+          for (let i = 0; i < layer.W.length; i++) {
+            layer.b[i] -= lr * (grads[l].db[i] / batchSize);
+            for (let j = 0; j < layer.W[i].length; j++) {
+              layer.W[i][j] -= lr * (grads[l].dW[i][j] / batchSize);
+            }
+          }
+        }
+      }
+
+      function trainStep(net, batchIdxs) {
+        const gradsAccum = net.layers.map(layer => ({ dW: layer.W.map(row => row.map(() => 0)), db: layer.b.map(() => 0) }));
+        let loss = 0;
+        for (const idx of batchIdxs) {
+          const x = feats[idx];
+          const y = labels[idx];
+          const { out, caches } = forward(net, x);
+          // BCE loss (clamp for stability)
+          const p = Math.min(1 - 1e-7, Math.max(1e-7, out));
+          loss += -(y * Math.log(p) + (1 - y) * Math.log(1 - p));
+          const g = backward(net, caches, y, p);
+          // accumulate
+          for (let l = 0; l < gradsAccum.length; l++) {
+            for (let i = 0; i < gradsAccum[l].db.length; i++) gradsAccum[l].db[i] += g[l].db[i];
+            for (let i = 0; i < gradsAccum[l].dW.length; i++)
+              for (let j = 0; j < gradsAccum[l].dW[i].length; j++) gradsAccum[l].dW[i][j] += g[l].dW[i][j];
+          }
+        }
+        applyGrads(net, gradsAccum, learnRate, batchIdxs.length);
+        return loss / batchIdxs.length;
+      }
+
+      function drawDecisionField(pxSize, center, outerR) {
+        if (!net) return;
+        const step = Math.max(8, Math.floor(pxSize / 120));
+        const nx = Math.ceil(pxSize / step);
+        const ny = Math.ceil(pxSize / step);
+
+        // Precompute probability grid (ny+1 by nx+1)
+        const pGrid = new Array(ny + 1);
+        for (let j = 0; j <= ny; j++) {
+          const y = Math.min(j * step, pxSize);
+          pGrid[j] = new Array(nx + 1);
+          for (let i = 0; i <= nx; i++) {
+            const x = Math.min(i * step, pxSize);
+            const fx = (x - center) / outerR;
+            const fy = (y - center) / outerR;
+            pGrid[j][i] = forward(net, [fx, fy]).out;
+          }
+        }
+
+        // High-contrast, accessible colors
+        const c0 = [0, 200, 255];   // cyan for class 0
+        const c1 = [255, 153, 0];  // orange for class 1
+
+        ctx.save();
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            const p = (pGrid[j][i] + pGrid[j][i+1] + pGrid[j+1][i] + pGrid[j+1][i+1]) * 0.25;
+            const r = Math.floor(c1[0] * p + c0[0] * (1 - p));
+            const g = Math.floor(c1[1] * p + c0[1] * (1 - p));
+            const b = Math.floor(c1[2] * p + c0[2] * (1 - p));
+            ctx.fillStyle = `rgba(${r},${g},${b},0.28)`;
+            const x = i * step;
+            const y = j * step;
+            ctx.fillRect(x, y, step, step);
+          }
+        }
+        ctx.restore();
+
+        // Draw p=0.5 contour (decision boundary) via marching squares
+        drawDecisionBoundaryFromGrid(pGrid, step);
+      }
+
+      function drawDecisionBoundaryFromGrid(pGrid, step) {
+        const ny = pGrid.length - 1;
+        const nx = pGrid[0].length - 1;
+        const th = 0.5;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            const v00 = pGrid[j][i];
+            const v10 = pGrid[j][i+1];
+            const v01 = pGrid[j+1][i];
+            const v11 = pGrid[j+1][i+1];
+            const x = i * step;
+            const y = j * step;
+            const pts = [];
+            const addEdge = (v0, v1, x0, y0, x1, y1) => {
+              const d0 = v0 - th, d1 = v1 - th;
+              if (d0 === 0 && d1 === 0) return; // exactly on line; skip
+              if ((d0 < 0 && d1 > 0) || (d0 > 0 && d1 < 0)) {
+                const t = (th - v0) / (v1 - v0);
+                if (isFinite(t) && t >= 0 && t <= 1) pts.push([x0 + t * (x1 - x0), y0 + t * (y1 - y0)]);
+              }
+            };
+            // top, right, bottom, left
+            addEdge(v00, v10, x, y, x + step, y);
+            addEdge(v10, v11, x + step, y, x + step, y + step);
+            addEdge(v11, v01, x + step, y + step, x, y + step);
+            addEdge(v01, v00, x, y + step, x, y);
+            if (pts.length === 2) {
+              ctx.moveTo(pts[0][0], pts[0][1]);
+              ctx.lineTo(pts[1][0], pts[1][1]);
+            } else if (pts.length === 4) {
+              // draw two segments
+              ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]);
+              ctx.moveTo(pts[2][0], pts[2][1]); ctx.lineTo(pts[3][0], pts[3][1]);
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function parseHiddenSizes(text) {
+        return text.split(',').map(s => parseInt(s.trim(), 10)).filter(n => Number.isFinite(n) && n > 0 && n <= 256).slice(0, 6);
+      }
+
+      function resetNet() {
+        const sizes = [2, ...hiddenSizes, 1];
+        net = initNet(sizes, Math.floor(Math.random() * 1e9));
+        stepCount = 0;
+        lastLoss = 0;
+        statusEl.textContent = `Reset • Arch [${hiddenSizes.length ? hiddenSizes.join(', ') : 'none'}]`;
+        render();
+      }
+
+      function start() {
+        if (isRunning) return;
+        if (!net) resetNet();
+        isRunning = true;
+        startBtn.disabled = true; stopBtn.disabled = false;
+        const loop = () => {
+          if (!isRunning) return;
+          // multiple small steps per frame
+          const N = feats.length;
+          const batchSize = Math.min(128, Math.max(32, Math.floor(N * 0.1)));
+          let frameLoss = 0;
+          for (let k = 0; k < 4; k++) {
+            const idxs = new Array(batchSize);
+            for (let i = 0; i < batchSize; i++) idxs[i] = Math.floor(Math.random() * N);
+            frameLoss += trainStep(net, idxs);
+            stepCount++;
+          }
+          lastLoss = frameLoss / 4;
+          statusEl.textContent = `Running • steps ${stepCount} • loss ${lastLoss.toFixed(3)}`;
+          // refresh field + points occasionally
+          render();
+          animId = requestAnimationFrame(loop);
+        };
+        animId = requestAnimationFrame(loop);
+      }
+
+      function stop() {
+        if (!isRunning) return;
+        isRunning = false;
+        startBtn.disabled = false; stopBtn.disabled = true;
+        if (animId) cancelAnimationFrame(animId);
+        statusEl.textContent = `Paused • steps ${stepCount} • loss ${lastLoss.toFixed(3)}`;
+      }
+
+      // Button events
+      startBtn.addEventListener('click', start);
+      stopBtn.addEventListener('click', stop);
+      resetBtn.addEventListener('click', () => { stop(); resetNet(); });
+      applyArchBtn.addEventListener('click', () => {
+        const parsed = parseHiddenSizes(archInput.value);
+        hiddenSizes = parsed; // allow zero hidden layers
+        stop();
+        resetNet();
+      });
+
+      // === Network visualization ===
+      function setupNNCanvasSize() {
+        const css = nnCanvas.getBoundingClientRect();
+        const pxW = Math.floor(css.width * dpr);
+        const pxH = Math.floor(css.height * dpr);
+        if (pxW > 0 && pxH > 0) { nnCanvas.width = pxW; nnCanvas.height = pxH; }
+        return { w: nnCanvas.width, h: nnCanvas.height };
+      }
+
+      function drawNetworkViz() {
+        const { w, h } = setupNNCanvasSize();
+        nnCtx.clearRect(0, 0, w, h);
+        const sizes = net ? net.sizes : [2, ...hiddenSizes, 1];
+        if (!sizes || sizes.length < 2) return;
+
+        const cols = sizes.length;
+        const xPad = Math.round(w * 0.06);
+        const yPad = Math.round(h * 0.08);
+        const xStep = (w - 2 * xPad) / Math.max(1, cols - 1);
+
+        // Precompute node positions
+        const pos = [];
+        let maxNodes = 0;
+        for (let c = 0; c < cols; c++) {
+          const n = sizes[c];
+          maxNodes = Math.max(maxNodes, n);
+          const col = [];
+          const vStep = (h - 2 * yPad) / Math.max(1, n - 1);
+          for (let r = 0; r < n; r++) {
+            const x = Math.round(xPad + c * xStep);
+            const y = Math.round(yPad + (n === 1 ? 0.5 * (h - 2 * yPad) : r * vStep));
+            col.push([x, y]);
+          }
+          pos.push(col);
+        }
+
+        // Draw connections with color by sign and thickness by magnitude
+        if (net) {
+          for (let l = 0; l < net.layers.length; l++) {
+            const layer = net.layers[l];
+            // max abs for normalization
+            let maxAbs = 1e-6;
+            for (let i = 0; i < layer.W.length; i++)
+              for (let j = 0; j < layer.W[i].length; j++) maxAbs = Math.max(maxAbs, Math.abs(layer.W[i][j]));
+            for (let i = 0; i < layer.W.length; i++) {
+              for (let j = 0; j < layer.W[i].length; j++) {
+                const wgt = layer.W[i][j];
+                const t = Math.min(1, Math.abs(wgt) / maxAbs);
+                const width = 1 + 2.5 * t;
+                const col = wgt >= 0 ? `rgba(255,153,0,${0.25 + 0.55 * t})` : `rgba(0,200,255,${0.25 + 0.55 * t})`;
+                nnCtx.strokeStyle = col;
+                nnCtx.lineWidth = width;
+                const [x0, y0] = pos[l][j];
+                const [x1, y1] = pos[l + 1][i];
+                nnCtx.beginPath();
+                nnCtx.moveTo(x0, y0);
+                nnCtx.lineTo(x1, y1);
+                nnCtx.stroke();
+              }
+            }
+          }
+        }
+
+        // Draw nodes
+        for (let c = 0; c < cols; c++) {
+          for (let r = 0; r < sizes[c]; r++) {
+            const [x, y] = pos[c][r];
+            nnCtx.fillStyle = c === 0 ? 'rgba(180,220,255,0.9)' : (c === cols - 1 ? 'rgba(255,210,170,0.9)' : 'rgba(210,210,255,0.9)');
+            nnCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+            nnCtx.lineWidth = 2;
+            nnCtx.beginPath();
+            nnCtx.arc(x, y, 8, 0, Math.PI * 2);
+            nnCtx.fill();
+            nnCtx.stroke();
+          }
+        }
+
+        // Draw sizes caption
+        nnCtx.fillStyle = 'rgba(255,255,255,0.7)';
+        nnCtx.font = `${Math.max(10, Math.floor(h * 0.06))}px system-ui, -apple-system, Segoe UI, Roboto, Ubuntu`;
+        nnCtx.textAlign = 'center';
+        nnCtx.fillText(sizes.join('  →  '), Math.floor(w / 2), Math.floor(h - 8));
+      }
+
+      // Keep NN viz crisp on resize
+      window.addEventListener('resize', () => {
+        drawNetworkViz();
+      });
+    </script>
+  </body>
+  </html>
